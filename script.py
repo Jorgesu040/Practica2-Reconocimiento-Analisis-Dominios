@@ -92,7 +92,7 @@ def get_whois_info(domain):
     except Exception as e:
         print(f"Error : {e}")
 
-    return emails
+    return emails, normal_emails
 
 
 def print_whois_info(whois_info):
@@ -376,10 +376,10 @@ def main():
         domain = get_domain_input()
         
         # 1. WHOIS y Correos
-        emails = get_whois_info(domain)
+        emails, normal_emails = get_whois_info(domain)
         
         # 2. Comprobación de filtraciones (hacer)
-        leaks_found = check_leaks(emails)
+        leaks_found = check_leaks(normal_emails)
         
         # 3. DNS (NS, MX, IP)
         ip_address = get_dns_info(domain)
