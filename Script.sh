@@ -22,6 +22,10 @@ else
     exit 1
 fi
 
+echo "=========================================="
+echo "WHOIS"
+echo "=========================================="
+
 WHOIS_INFO=$(whois -H "$DOMINIO")
 
 echo "$WHOIS_INFO" > whois_$DOMINIO.txt
