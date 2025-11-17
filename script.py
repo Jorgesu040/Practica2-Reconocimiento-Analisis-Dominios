@@ -1,3 +1,13 @@
+import nmap
+import sys
+import re
+import whois
+import dns.resolver
+import requests
+from intelxapi import intelx
+import os
+
+
 def get_domain_input():
     """Obtiene el dominio del usuario (argumento o input) y pide confirmación."""
     if len(sys.argv) > 1:
@@ -81,13 +91,20 @@ def main():
         # 1. WHOIS y Correos
         emails = get_whois_info(domain)
         
+        # 2. Comprobación de filtraciones (hacer)
+        leaks_found = check_leaks(emails)
+        
         # 3. DNS (NS, MX, IP)
         ip_address = get_dns_info(domain)
+        
+        # 4. Estado y Puertos
+        active, open_ports = check_status_and_ports(domain, ip_address)
     except KeyboardInterrupt:
         print("\n\nOperación interrumpida por el usuario. Saliendo.")
         sys.exit(1)
     except Exception as e:
         print(f"\nHa ocurrido un error inesperado: {e}")
         sys.exit(1)
+
 if __name__ == "__main__":
     main()
