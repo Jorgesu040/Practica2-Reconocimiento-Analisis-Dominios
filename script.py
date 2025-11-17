@@ -6,6 +6,7 @@ import dns.resolver
 import requests
 from intelxapi import intelx
 import os
+import json
 from dotenv import load_dotenv
 
 # Helper fuction
@@ -92,6 +93,8 @@ def get_whois_info(domain):
         print(f"Error : {e}")
 
     return emails
+
+
 def print_whois_info(whois_info):
     """Imprime la información WHOIS de forma legible."""
     print_type = input("Desea imprimir la información WHOIS? (S/d=detallada/r=raw/n): ").lower().strip()
@@ -277,6 +280,34 @@ def check_status_and_ports(domain, ip_address):
         print(f" Error al ejecutar el escaneo: {e}")
     
     return active, open_ports
+
+def print_summary(domain, ip, emails, leaks_found, open_ports, active):
+    """Imprime el resumen final."""
+    print_header("RESUMEN FINAL")
+    print(f"Dominio:       {domain}")
+    print(f"IP:            {ip or 'N/A'}")
+    print(f"Estado:       {'Activo' if active else 'Inactivo'}")
+    print(f"Archivo WHOIS: whois_{domain}.txt, whois_{domain}_raw.txt")
+
+    emails_list = list(emails or [])
+    print(f"Correos encontrados en WHOIS: {len(emails_list)}")
+    
+    if emails_list:
+        print("\nDetalles de correos:")
+        for email in emails_list:
+            safe_email = email.replace('@', '_at_').replace('.', '_')
+            leak_file = f"leaks_{safe_email}.txt"
+            status = "FILTRACIÓN " if os.path.exists(leak_file) else "SIN FILTRACIONES"
+            print(f"  - {email}: {status}")
+            if status == "FILTRACIÓN ":
+                print(f"    Detalles en: leaks_{safe_email}.txt, leaks_{safe_email}.json (raw)")
+    else:
+        print("No se encontraron correos en WHOIS.")
+
+    print(f"\nFiltraciones detectadas: {'Sí' if leaks_found else 'No'}")
+    print(f"Puertos abiertos: {open_ports if open_ports else 'Ninguno'}")
+    print("\nScript completado.")
+
 # --- Ejecución Principal ---
 def main():
     load_dotenv()
@@ -294,6 +325,10 @@ def main():
         
         # 4. Estado y Puertos
         active, open_ports = check_status_and_ports(domain, ip_address)
+        
+        # 5. Resumen
+        # print_summary(domain, ip_address, emails, leaks_found, open_ports, active)
+
     except KeyboardInterrupt:
         print("\n\nOperación interrumpida por el usuario. Saliendo.")
         sys.exit(1)
