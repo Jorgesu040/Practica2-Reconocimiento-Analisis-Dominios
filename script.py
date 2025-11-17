@@ -144,7 +144,7 @@ def check_leaks(emails):
     for email in emails:
         print(f"\n--- Buscando filtraciones para: {email} ---")
         try:
-            results = intelx_api.search(email, timeout=15) or {}
+            results = intelx_api.search(email, timeout=30) or {}
         except Exception as e:
             print(f"  Error al buscar {email}: {e}")
             continue
@@ -281,7 +281,62 @@ def check_status_and_ports(domain, ip_address):
     
     return active, open_ports
 
-def print_summary(domain, ip, emails, leaks_found, open_ports, active):
+def check_domain_leaks(domain):
+    """Comprueba filtraciones relacionadas con el dominio en Intelligence X."""
+    print_header("COMPROBACIÓN DE FILTRACIONES DEL DOMINIO (Intelligence X)")
+    api_key = os.getenv('INTELX_KEY')
+    if not api_key:
+        print("ADVERTENCIA: La variable de entorno 'INTELX_KEY' no está configurada.")
+        print("Se omite la comprobación de filtraciones del dominio.")
+        return False
+    try:
+        intelx_api = intelx(api_key)
+        intelx_api.API_ROOT = 'https://free.intelx.io'
+    except Exception as e:
+        print(f"Error al inicializar el cliente de Intelligence X: {e}")
+        return False
+    # Buscar menciones del dominio
+    try:
+        query = domain
+        print(f"Buscando filtraciones relacionadas con el dominio: {domain}")
+        results = intelx_api.search(query, timeout=30) or {}
+    except Exception as e:
+        print(f"  Error al buscar el dominio en Intelligence X: {e}")
+        return False
+
+    safe = domain.replace('@', '_at_').replace('.', '_')
+    raw_fname = f"raw_results_domain_{safe}.json"
+    try:
+        with open(raw_fname, 'w', encoding='utf-8') as rf:
+            json.dump(results, rf, ensure_ascii=False, indent=2)
+        print(f"  Respuesta del dominio guardado en: {raw_fname}")
+    except Exception as ef:
+        print(f"  No se pudo guardar la respuesta: {ef}")
+
+    records = results.get('records') or []
+    if not records:
+        print("  No se encontraron filtraciones relacionadas con el dominio.")
+        return False
+
+    print(f"  ¡Filtraciones del dominio encontradas! {len(records)} registros.")
+    output_fname = f"leaks_domain_{safe}.txt"
+    try:
+        with open(output_fname, 'w', encoding='utf-8') as of:
+            for record in records:
+                of.write(f"Fuente: {record.get('bucket', 'N/A')}\n")
+                of.write(f"Nombre: {record.get('name', 'N/A')}\n")
+                of.write(f"Fecha: {record.get('date', 'N/A')}\n")
+                print(f"    - Fuente: {record.get('bucket', 'N/A')}")
+                print(f"      Nombre: {record.get('name', 'N/A')}")
+                print(f"      Fecha: {record.get('date', 'N/A')}")
+        print(f"  Detalles de las filtraciones del dominio guardados en: {output_fname}")
+    except Exception as ef:
+        print(f"  No se pudo guardar los detalles de las filtraciones del dominio: {ef}")
+
+    return True
+
+
+def print_summary(domain, ip, emails, leaks_found, open_ports, active, domain_leaks=False):
     """Imprime el resumen final."""
     print_header("RESUMEN FINAL")
     print(f"Dominio:       {domain}")
@@ -300,11 +355,17 @@ def print_summary(domain, ip, emails, leaks_found, open_ports, active):
             status = "FILTRACIÓN " if os.path.exists(leak_file) else "SIN FILTRACIONES"
             print(f"  - {email}: {status}")
             if status == "FILTRACIÓN ":
-                print(f"    Detalles en: leaks_{safe_email}.txt, leaks_{safe_email}.json (raw)")
+                print(f"    Detalles en: {leak_file}")
+                raw_file = f"raw_results_{safe_email}.json"
+                if os.path.exists(raw_file):
+                    print(f"    Raw JSON: {raw_file}")
     else:
         print("No se encontraron correos en WHOIS.")
 
-    print(f"\nFiltraciones detectadas: {'Sí' if leaks_found else 'No'}")
+    # Estado de filtraciones a nivel dominio
+    domain_status = 'Sí' if domain_leaks else 'No'
+    print(f"\nFiltraciones detectadas (por correos): {'Sí' if leaks_found else 'No'}")
+    print(f"Filtraciones relacionadas con el dominio: {domain_status}")
     print(f"Puertos abiertos: {open_ports if open_ports else 'Ninguno'}")
     print("\nScript completado.")
 
@@ -325,9 +386,12 @@ def main():
         
         # 4. Estado y Puertos
         active, open_ports = check_status_and_ports(domain, ip_address)
+
+        # 5. Filtraciones del dominio
+        domain_leaks = check_domain_leaks(domain)
         
-        # 5. Resumen
-        # print_summary(domain, ip_address, emails, leaks_found, open_ports, active)
+        # 6. Resumen
+        print_summary(domain, ip_address, emails, leaks_found, open_ports, active, domain_leaks)
 
     except KeyboardInterrupt:
         print("\n\nOperación interrumpida por el usuario. Saliendo.")
