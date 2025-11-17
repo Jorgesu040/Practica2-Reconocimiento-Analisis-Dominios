@@ -97,6 +97,75 @@ def get_dns_info(domain):
         print(f"  No se pudo resolver la dirección IP del dominio: {e}")
         
     return ip_address
+
+def check_status_and_ports(domain, ip_address):
+    """Comprueba si el dominio está activo y escanea puertos comunes."""
+    print_header("COMPROBACIÓN DE ESTADO Y ESCANEO DE PUERTOS")
+    active = False
+    
+    # 1. Comprobación de estado (HTTP/HTTPS)
+    print("Comprobando si el dominio está activo (HTTP/HTTPS)...")
+    try:
+        # Intentar con HTTPS primero
+        requests.get(f"https://{domain}", timeout=5, allow_redirects=True, headers={'User-Agent': 'Mozilla/5.0'})
+        print(f"  El dominio {domain} está activo (responde HTTPS).")
+        active = True
+    except requests.RequestException:
+        try:
+            # Fallback a HTTP
+            requests.get(f"http://{domain}", timeout=5, allow_redirects=True, headers={'User-Agent': 'Mozilla/5.0'})
+            print(f"  El dominio {domain} está activo (responde HTTP).")
+            active = True
+        except requests.RequestException:
+            print(f"  El dominio {domain} no responde a HTTP/HTTPS.")
+            
+    # 2. Escaneo de puertos con python-nmap
+    if not ip_address:
+        print("\nNo se tiene IP, omitiendo escaneo de puertos.")
+        return active, []
+        
+    print(f"\nEscaneando los 10 puertos más comunes en {ip_address} con Nmap...")
+    open_ports = []
+    
+    try:
+        # Inicializar el escáner
+        nm = nmap.PortScanner()
+        
+        # Verificar si se ejecuta como root
+        is_root = os.geteuid() == 0 if hasattr(os, 'geteuid') else False
+        
+        if is_root:
+            # Usar SYN scan si somos root
+            print("  (Ejecutando con privilegios de root - usando SYN scan)")
+            nm.scan(ip_address, arguments='-sS -T4 --top-ports 10')
+        else:
+            print("  (No se detectaron privilegios de root, se usará TCP Connect scan, ejecute con 'sudo' para un SYN SCAN)")
+            # Usar TCP Connect scan (si no somos superusuario)
+            nm.scan(ip_address, arguments='-sT -T4 --top-ports 10')
+
+        # Analizar los resultados
+        if ip_address in nm.all_hosts():
+            host_info = nm[ip_address]
+            if 'tcp' in host_info:
+                for port, data in host_info['tcp'].items():
+                    if data['state'] == 'open':
+                        service = data.get('name', 'desconocido')
+                        print(f"  - Puerto {port:<5} ABIERTO  ({service})")
+                        open_ports.append(port)
+
+            if input("¿Desea ver los puertos cerrados también? (S/n): ").lower().strip() not in ['n', 'no']:
+                for port, data in host_info['tcp'].items():
+                    if data['state'] == 'closed':
+                        service = data.get('name', 'desconocido')
+                        print(f"  - Puerto {port:<5} CERRADO ({service})")
+            
+            if not open_ports:
+                print("No se encontraron puertos abiertos en los puertos comunes escaneados.")
+        
+    except Exception as e:
+        print(f" Error al ejecutar el escaneo: {e}")
+    
+    return active, open_ports
 # --- Ejecución Principal ---
 def main():
     try:
