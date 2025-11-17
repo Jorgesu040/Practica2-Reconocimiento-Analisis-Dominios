@@ -15,10 +15,41 @@ def get_domain_input():
     print("Continuando con la operación...")
     return domain
 
+def get_whois_info(domain):
+    """Obtiene WHOIS, lo guarda en un archivo y extrae correos."""
+    print_header("WHOIS")
+    emails = set()
+    try:
+        w = whois.whois(domain)
+        whois_info = str(w)
+        
+        # Guardar en archivo
+        filename = f"whois_{domain}.txt"
+        with open(filename, "w", encoding="utf-8") as f:
+            f.write(whois_info)
+        print(f"Registro WHOIS guardado en: {filename}\n")
+        
+        # Extraer correos
+        emails = set(re.findall(EMAIL_REGEX, whois_info))
+        
+        if not emails:
+            print("No se encontraron direcciones de correo en el registro WHOIS.")
+        else:
+            print(f"Correos encontrados en WHOIS ({len(emails)}):")
+            for email in emails:
+                print(f"  - {email}")
+        
+    except Exception as e:
+        print(f"Error al obtener WHOIS: {e}")
+        
+    return emails
 # --- Ejecución Principal ---
 def main():
     try:
         domain = get_domain_input()
+        
+        # 1. WHOIS y Correos
+        emails = get_whois_info(domain)
     except KeyboardInterrupt:
         print("\n\nOperación interrumpida por el usuario. Saliendo.")
         sys.exit(1)
