@@ -43,6 +43,36 @@ def get_whois_info(domain):
         print(f"Error al obtener WHOIS: {e}")
         
     return emails
+def get_dns_info(domain):
+    """Obtiene NS, MX y la dirección IP (Registro A)."""
+    print_header("INFORMACIÓN DNS")
+    ip_address = None
+
+    try:
+        print("Servidores NS (Name Servers):")
+        ns_servers = dns.resolver.resolve(domain, 'NS')
+        for ns in ns_servers:
+            print(f"  - {ns.target}")
+    except Exception as e:
+        print(f"  No se encontraron servidores NS: {e}")
+
+    try:
+        print("\nServidores MX (Mail Exchange):")
+        mx_servers = dns.resolver.resolve(domain, 'MX')
+        for mx in sorted(mx_servers, key=lambda r: r.preference):
+            print(f"  - {mx.exchange} (Preferencia: {mx.preference})")
+    except Exception as e:
+        print(f"  No se encontraron servidores MX: {e}")
+
+    try:
+        print("\nDirección IP del dominio (Registro A):")
+        a_records = dns.resolver.resolve(domain, 'A')
+        ip_address = a_records[0].to_text()
+        print(f"  - {ip_address}")
+    except Exception as e:
+        print(f"  No se pudo resolver la dirección IP del dominio: {e}")
+        
+    return ip_address
 # --- Ejecución Principal ---
 def main():
     try:
@@ -50,6 +80,9 @@ def main():
         
         # 1. WHOIS y Correos
         emails = get_whois_info(domain)
+        
+        # 3. DNS (NS, MX, IP)
+        ip_address = get_dns_info(domain)
     except KeyboardInterrupt:
         print("\n\nOperación interrumpida por el usuario. Saliendo.")
         sys.exit(1)
