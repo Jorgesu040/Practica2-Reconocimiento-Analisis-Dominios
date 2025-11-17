@@ -6,14 +6,28 @@ import dns.resolver
 import requests
 from intelxapi import intelx
 import os
+from dotenv import load_dotenv
+
+# Helper fuction
+def print_header(title):
+    print(f"\n{'='*42}")
+    print(f" {title.upper()}")
+    print(f"{'='*42}")
+
+# Constantes
+EMAIL_REGEX = r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}"
 
 
+# Funciones principales
 def get_domain_input():
     """Obtiene el dominio del usuario (argumento o input) y pide confirmación."""
     if len(sys.argv) > 1:
         domain = sys.argv[1]
     else:
         domain = input("Introduzca el nombre de dominio: ")
+
+    # Sanitizar el dominio: eliminar http(s):// y la barra final si la hay
+    domain = re.sub(r'^https?://', '', domain).rstrip('/')
 
     print(f"El dominio introducido es: {domain}")
     
