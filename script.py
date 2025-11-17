@@ -44,14 +44,23 @@ def get_whois_info(domain):
     print_header("WHOIS")
     emails = set()
     try:
-        w = whois.whois(domain)
+        w = whois.whois(domain, executable_opts=['-H'])
         whois_info = str(w)
+        whois_info_raw = w.text
         
-        # Guardar en archivo
+        # Guardar en archivo el diccionario devuelto
         filename = f"whois_{domain}.txt"
         with open(filename, "w", encoding="utf-8") as f:
             f.write(whois_info)
         print(f"Registro WHOIS guardado en: {filename}\n")
+        
+        # Guardar en archivo (formato raw)
+        raw_filename = f"whois_{domain}_raw.txt"
+        with open(raw_filename, "w", encoding="utf-8") as f:
+            f.write(whois_info_raw)
+        print(f"Registro WHOIS (raw) guardado en: {raw_filename}\n")
+
+        print_whois_info(w)
         
         # Extraer correos
         emails = set(re.findall(EMAIL_REGEX, whois_info))
@@ -59,14 +68,51 @@ def get_whois_info(domain):
         if not emails:
             print("No se encontraron direcciones de correo en el registro WHOIS.")
         else:
-            print(f"Correos encontrados en WHOIS ({len(emails)}):")
-            for email in emails:
-                print(f"  - {email}")
-        
+            abuse_emails = set()
+            for line in whois_info_raw.splitlines():
+                if 'abuse' in line.lower():
+                    abuse_emails.update(re.findall(EMAIL_REGEX, line))
+            
+            normal_emails = emails - abuse_emails
+
+            if abuse_emails:
+                print(f"Correos de abuso encontrados en WHOIS ({len(abuse_emails)}):")
+                for email in abuse_emails:
+                    print(f"  - {email}")
+            else:
+                print("No se encontraron correos de abuso en el registro WHOIS.")
+
+            if normal_emails:
+                print(f"Correos normales encontrados en WHOIS ({len(normal_emails)}):")
+                for email in normal_emails:
+                    print(f"  - {email}")
+            else:
+                print("No se encontraron correos normales en el registro WHOIS.")
     except Exception as e:
-        print(f"Error al obtener WHOIS: {e}")
-        
+        print(f"Error : {e}")
+
     return emails
+def print_whois_info(whois_info):
+    """Imprime la información WHOIS de forma legible."""
+    print_type = input("Desea imprimir la información WHOIS? (S/d=detallada/r=raw/n): ").lower().strip()
+    
+    if print_type == 'n':
+        print("Información WHOIS omitida.")
+        return
+    elif print_type == 'd':
+        print("\nInformación WHOIS detallada:")
+        print(whois_info)
+    elif print_type == 'r':
+        print("\nInformación WHOIS (raw):")
+        print(whois_info.raw)
+    else:  # 's', 'si', 'y', 'yes', '' o cualquier otro valor por defecto
+        print("\nInformación WHOIS resumida:")
+        # Extraer campos clave del whois_info
+        key_fields = ["emails", "domain_name", "name_servers", "creation_date", "expiration_date", "status", "registrar", "org", "name"]
+        for field in key_fields:
+            value = getattr(whois_info, field, None)
+            if value:
+                print(f"  {field.replace('_', ' ').title()}: {value}")
 def get_dns_info(domain):
     """Obtiene NS, MX y la dirección IP (Registro A)."""
     print_header("INFORMACIÓN DNS")
