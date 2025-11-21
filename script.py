@@ -311,7 +311,7 @@ def check_domain_leaks(domain, api_key, api_root, results_dir=None):
         return False
 
 
-def print_summary(domain, ip, emails, leaks_found, open_ports, active, domain_leaks=False, results_dir=None):
+def print_summary(domain, ip, emails, normal_emails, leaks_found, open_ports, active, domain_leaks=False, results_dir=None):
     """Imprime el resumen final."""
     print_header("RESUMEN FINAL")
     print(f"Dominio:       {domain}")
@@ -331,7 +331,7 @@ def print_summary(domain, ip, emails, leaks_found, open_ports, active, domain_le
             leak_file = os.path.join(results_dir, f"leaks_{safe_email}.txt") if results_dir else f"leaks_{safe_email}.txt"
             raw_file = os.path.join(results_dir, f"raw_results_{safe_email}.json") if results_dir else f"raw_results_{safe_email}.json"
             has_leak = os.path.exists(leak_file)
-            status = "FILTRACIÓN" if has_leak else "SIN FILTRACIONES"
+            status = "FILTRACIÓN" if has_leak else ("SIN FILTRACIONES" if email in normal_emails else "Correos de abuso no se buscan en filtraciones")
             print(f"  - {email}: {status}")
             if has_leak:
                 print(f"    Detalles en: {leak_file}")
@@ -381,7 +381,7 @@ def main():
         domain_leaks = check_domain_leaks(domain, api_key, api_root, results_dir) if api_key else False
         
         # 6. Resumen final (usar paths en carpeta)
-        print_summary(domain, ip_address, emails, leaks_found, open_ports, active, domain_leaks, results_dir)
+        print_summary(domain, ip_address, emails, normal_emails, leaks_found, open_ports, active, domain_leaks, results_dir)
 
     except KeyboardInterrupt:
         print("\n\nOperación interrumpida por el usuario. Saliendo.")
